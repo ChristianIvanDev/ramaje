@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Explorer } from './components/Explorer';
 import { toast, Toaster } from './components/Toaster';
+import type { Commit } from './lib/graph';
 import { parseRepo, repoSlug, type RepoRef } from './lib/repo';
 
 const EXAMPLES = ['vitejs/vite', 'sveltejs/svelte', 'pmndrs/zustand', 'ChristianIvanDev/franja'];
@@ -17,6 +19,13 @@ export default function App() {
   const [theme, setTheme] = useState(readTheme);
   const [input, setInput] = useState('');
   const [repo, setRepo] = useState<RepoRef | null>(null);
+  const [demo, setDemo] = useState<Commit[] | null>(null);
+
+  const openDemo = async () => {
+    // El generador del ejemplo se carga solo si alguien lo pide.
+    const { generateDemo } = await import('./lib/demo');
+    setDemo(generateDemo());
+  };
 
   useEffect(() => {
     if (theme) document.documentElement.dataset.theme = theme;
@@ -66,6 +75,9 @@ export default function App() {
       </header>
 
       <main>
+        {demo ? (
+          <Explorer title="ejemplo/tienda-en-linea" subtitle="Repositorio de ejemplo generado por código" commits={demo} />
+        ) : (
         <section className="landing">
           <BranchArt />
           <h1>La historia de cualquier repositorio, como un mapa</h1>
@@ -95,8 +107,12 @@ export default function App() {
               </button>
             ))}
           </div>
+          <button className="btn btn-ghost demo-link" onClick={openDemo}>
+            O mira un repositorio de ejemplo
+          </button>
           {repo && <p className="muted pending">Pronto podrás explorar {repoSlug(repo)}{repo.ref ? ` (rama ${repo.ref})` : ''}.</p>}
         </section>
+        )}
       </main>
       <Toaster />
     </div>

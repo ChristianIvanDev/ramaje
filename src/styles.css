@@ -343,3 +343,158 @@ main {
     flex-direction: column;
   }
 }
+
+/* ---------- Explorador ---------- */
+
+.explorer {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  min-height: 0;
+}
+
+.explorer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.explorer-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.explorer-title h1 {
+  margin: 0;
+  font: 600 18px var(--mono);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.explorer-title .muted {
+  font-size: 12px;
+}
+
+.explorer-stats {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+}
+
+.explorer-stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.explorer-stats dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.explorer-stats dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* ---------- Grafo ---------- */
+
+.graph {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  overscroll-behavior: contain;
+}
+
+.graph:focus-visible {
+  outline-offset: -2px;
+}
+
+.graph-inner {
+  position: relative;
+}
+
+.graph-canvas {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.commit-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 170px) 110px 72px;
+  align-items: center;
+  gap: 16px;
+  padding-right: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+
+.commit-row:hover {
+  background: var(--surface-2);
+}
+
+.commit-row[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.commit-row[data-merge='true'] .commit-msg {
+  color: var(--muted);
+}
+
+.commit-row[data-dim='true'] {
+  opacity: 0.35;
+}
+
+.commit-msg,
+.commit-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-author,
+.commit-date {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.commit-sha {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .commit-row {
+    grid-template-columns: minmax(0, 1fr) 64px;
+    gap: 10px;
+    padding-right: 12px;
+  }
+
+  .commit-author,
+  .commit-sha {
+    display: none;
+  }
+
+  .explorer-head {
+    padding: 12px 16px;
+  }
+}
+
+.demo-link {
+  margin-top: 18px;
+  color: var(--accent-ink);
+}
