@@ -7,9 +7,11 @@ interface Props {
   title: string;
   subtitle?: string;
   commits: Commit[];
+  /** Si hay más historia por cargar. */
+  more?: { onLoad: () => void; loading: boolean; size: number };
 }
 
-export function Explorer({ title, subtitle, commits }: Props) {
+export function Explorer({ title, subtitle, commits, more }: Props) {
   const layout = useMemo(() => layoutGraph(commits), [commits]);
   const [selected, setSelected] = useState<string | null>(null);
   const authors = useMemo(() => new Set(commits.map((c) => c.author)).size, [commits]);
@@ -36,6 +38,11 @@ export function Explorer({ title, subtitle, commits }: Props) {
             <dd className="mono">{authors}</dd>
           </div>
         </dl>
+        {more && (
+          <button className="btn" onClick={more.onLoad} disabled={more.loading}>
+            {more.loading ? 'Cargando…' : `Cargar ${more.size} commits más`}
+          </button>
+        )}
       </header>
       <GraphView layout={layout} selected={selected} onSelect={setSelected} />
     </div>

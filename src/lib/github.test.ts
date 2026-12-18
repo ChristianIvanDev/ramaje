@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError, GitHubClient, mapCommit, nextLink } from './github';
+
+const apiCommit = (sha: string, parents: string[] = [], login?: string) => ({
+  sha,
+  parents: parents.map((p) => ({ sha: p })),
+  commit: { message: `mensaje ${sha}\n\ncuerpo`, author: { name: 'Ana Torres', date: '2026-01-02T10:00:00Z' }, committer: { date: '2026-01-02T11:00:00Z' } },
+  author: login ? { login, avatar_url: `https://avatars/${login}` } : null,
+});
+
+function fakeFetch(pages: Record<string, { body: unknown; status?: number; headers?: Record<string, string> }>) {
+  const calls: string[] = [];
+  const f = (async (url: string) => {
+    calls.push(url);
+    const p = pages[url];
+    if (!p) return new Response('{}', { status: 404 });
+    return new Response(JSON.stringify(p.body), { status: p.status ?? 200, headers: p.headers });
+  }) as unknown as typeof fetch;
+  return { f, calls };
+}
+
+describe('nextLink', () => {
+  it('encuentra la página siguiente', () => {
+    const h = '<https://api.github.com/x?page=2>; rel="next", <https://api.github.com/x?page=9>; rel="last"';
+    expect(nextLink(h)).toBe('https://api.github.com/x?page=2');
+    expect(nextLink('<https://api.github.com/x?page=1>; rel="prev"')).toBeNull();
+    expect(nextLink(null)).toBeNull();
+  });
+});
+
+describe('mapCommit', () => {
+  it('toma padres, autor y la fecha del committer', () => {
+    expect(mapCommit(apiCommit('b', ['a'], 'ana'))).toEqual({
+      sha: 'b',
+      parents: ['a'],
+      message: 'mensaje b\n\ncuerpo',
+      author: 'Ana Torres',
+      login: 'ana',
+      avatar: 'https://avatars/ana',
+      date: Date.parse('2026-01-02T11:00:00Z'),
+    });
+  });
+
+  it('acepta commits sin cuenta de GitHub asociada', () => {
+    expect(mapCommit(apiCommit('c')).login).toBeUndefined();
+  });
+});
+
+describe('GitHubClient.commits', () => {
+  const base = 'https://api.github.com/repos/o/r/commits?sha=main&per_page=100';
+
+  it('sigue la paginación hasta el máximo', async () => {
+    const page = (n: number) => Array.from({ length: 100 }, (_, i) => apiCommit(`p${n}-${i}`));
+    const { f, calls } = fakeFetch({
+      [base]: { body: page(1), headers: { link: '<https://api.github.com/p2>; rel="next"' } },
+      'https://api.github.com/p2': { body: page(2), headers: { link: '<https://api.github.com/p3>; rel="next"' } },
+      'https://api.github.com/p3': { body: page(3) },
+    });
+    const gh = new GitHubClient(undefined, f);
+    const res = await gh.commits('o', 'r', 'main', { max: 200 });
+    expect(res.commits).toHaveLength(200);
+    expect(res.next).toBe('https://api.github.com/p3'); // se puede seguir cargando
+    expect(calls).toHaveLength(2);
+  });
+
+  it('informa del límite de consultas y cuándo se renueva', async () => {
+    const reset = Math.floor(Date.now() / 1000) + 600;
+    const { f } = fakeFetch({
+      [base]: { body: { message: 'API rate limit exceeded' }, status: 403, headers: { 'x-ratelimit-limit': '60', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) } },
+    });
+    const gh = new GitHubClient(undefined, f);
+    const err = await gh.commits('o', 'r', 'main').catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.kind).toBe('rate-limit');
+    expect(err.resetAt).toBe(reset * 1000);
+    expect(gh.rate).toEqual({ limit: 60, remaining: 0, resetAt: reset * 1000 });
+  });
+
+  it('distingue un repo que no existe y uno vacío', async () => {
+    const gh404 = new GitHubClient(undefined, fakeFetch({}).f);
+    expect((await gh404.commits('o', 'r', 'main').catch((e) => e)).kind).toBe('not-found');
+    const empty = new GitHubClient(undefined, fakeFetch({ [base]: { body: { message: 'Git Repository is empty.' }, status: 409 } }).f);
+    expect((await empty.commits('o', 'r', 'main').catch((e) => e)).kind).toBe('empty');
+  });
+
+  it('envía el token solo si hay uno', async () => {
+    let seen: Headers | undefined;
+    const f = (async (_url: string, init?: RequestInit) => {
+      seen = new Headers(init?.headers);
+      return new Response('[]');
+    }) as unknown as typeof fetch;
+    await new GitHubClient(undefined, f).commits('o', 'r', 'main');
+    expect(seen!.has('authorization')).toBe(false);
+    await new GitHubClient('ghp_prueba', f).commits('o', 'r', 'main');
+    expect(seen!.get('authorization')).toBe('Bearer ghp_prueba');
+  });
+});

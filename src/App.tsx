@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Explorer } from './components/Explorer';
+import { RepoLoader } from './components/RepoLoader';
 import { toast, Toaster } from './components/Toaster';
 import type { Commit } from './lib/graph';
-import { parseRepo, repoSlug, type RepoRef } from './lib/repo';
+import { parseRepo, type RepoRef } from './lib/repo';
 
 const EXAMPLES = ['vitejs/vite', 'sveltejs/svelte', 'pmndrs/zustand', 'ChristianIvanDev/franja'];
 
@@ -77,6 +78,8 @@ export default function App() {
       <main>
         {demo ? (
           <Explorer title="ejemplo/tienda-en-linea" subtitle="Repositorio de ejemplo generado por código" commits={demo} />
+        ) : repo ? (
+          <RepoLoader repo={repo} onBack={() => setRepo(null)} />
         ) : (
         <section className="landing">
           <BranchArt />
@@ -110,7 +113,6 @@ export default function App() {
           <button className="btn btn-ghost demo-link" onClick={openDemo}>
             O mira un repositorio de ejemplo
           </button>
-          {repo && <p className="muted pending">Pronto podrás explorar {repoSlug(repo)}{repo.ref ? ` (rama ${repo.ref})` : ''}.</p>}
         </section>
         )}
       </main>

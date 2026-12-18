@@ -498,3 +498,40 @@ main {
   margin-top: 18px;
   color: var(--accent-ink);
 }
+
+.center-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.center-msg p {
+  margin: 0;
+  max-width: 460px;
+}
+
+.error-title {
+  max-width: 480px;
+  font-size: 17px;
+  color: var(--danger);
+}
+
+.spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
