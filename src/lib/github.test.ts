@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, GitHubClient, mapCommit, nextLink } from './github';
+import { ApiError, GitHubClient, mapCommit, mapDetail, nextLink } from './github';
 
 const apiCommit = (sha: string, parents: string[] = [], login?: string) => ({
   sha,
@@ -93,5 +93,22 @@ describe('GitHubClient.commits', () => {
     expect(seen!.has('authorization')).toBe(false);
     await new GitHubClient('ghp_prueba', f).commits('o', 'r', 'main');
     expect(seen!.get('authorization')).toBe('Bearer ghp_prueba');
+  });
+});
+
+describe('mapDetail', () => {
+  it('lee los archivos cambiados y sus líneas', () => {
+    const d = mapDetail({
+      stats: { additions: 12, deletions: 3 },
+      files: [
+        { filename: 'src/a.ts', status: 'modified', additions: 10, deletions: 3 },
+        { filename: 'src/nuevo.ts', status: 'renamed', additions: 2, deletions: 0, previous_filename: 'src/viejo.ts' },
+        { filename: 'x.bin', status: 'changed' },
+      ],
+    });
+    expect(d.additions).toBe(12);
+    expect(d.files.map((f) => `${f.status} ${f.name}`)).toEqual(['modified src/a.ts', 'renamed src/nuevo.ts', 'other x.bin']);
+    expect(d.files[1].previous).toBe('src/viejo.ts');
+    expect(d.truncated).toBe(false);
   });
 });

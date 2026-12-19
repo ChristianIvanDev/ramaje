@@ -127,3 +127,44 @@ export class GitHubClient {
     return { commits: out, next: url };
   }
 }
+
+export interface FileChange {
+  name: string;
+  status: 'added' | 'removed' | 'modified' | 'renamed' | 'other';
+  additions: number;
+  deletions: number;
+  previous?: string;
+}
+
+export interface CommitDetail {
+  files: FileChange[];
+  additions: number;
+  deletions: number;
+  /** GitHub solo devuelve los primeros 300 archivos de un commit. */
+  truncated: boolean;
+}
+
+export function mapDetail(c: any): CommitDetail {
+  const files: FileChange[] = (c.files ?? []).map((f: any) => ({
+    name: f.filename,
+    status: ['added', 'removed', 'modified', 'renamed'].includes(f.status) ? f.status : 'other',
+    additions: f.additions ?? 0,
+    deletions: f.deletions ?? 0,
+    ...(f.previous_filename ? { previous: f.previous_filename } : {}),
+  }));
+  return { files, additions: c.stats?.additions ?? 0, deletions: c.stats?.deletions ?? 0, truncated: files.length >= 300 };
+}
+
+const detailCache = new Map<string, Promise<CommitDetail>>();
+
+/** Detalle de un commit (archivos cambiados). Se guarda en memoria: cada commit se pide una sola vez. */
+export function commitDetail(client: GitHubClient, owner: string, repo: string, sha: string): Promise<CommitDetail> {
+  const key = `${owner}/${repo}@${sha}`;
+  let p = detailCache.get(key);
+  if (!p) {
+    p = client.request(`/repos/${owner}/${repo}/commits/${sha}`).then(async (r) => mapDetail(await r.json()));
+    p.catch(() => detailCache.delete(key)); // un error no se queda guardado
+    detailCache.set(key, p);
+  }
+  return p;
+}

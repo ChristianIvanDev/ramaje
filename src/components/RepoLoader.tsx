@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Commit } from '../lib/graph';
-import { ApiError, GitHubClient, type RepoInfo } from '../lib/github';
+import { ApiError, commitDetail, GitHubClient, type RepoInfo } from '../lib/github';
 import { repoSlug, type RepoRef } from '../lib/repo';
 import { Explorer } from './Explorer';
 
@@ -15,6 +15,13 @@ export function RepoLoader({ repo, onBack }: { repo: RepoRef; onBack: () => void
   const [state, setState] = useState<State>({ status: 'loading', loaded: 0 });
   const [loadingMore, setLoadingMore] = useState(false);
   const client = useRef(new GitHubClient());
+  const source = useMemo(
+    () => ({
+      detail: (sha: string) => commitDetail(client.current, repo.owner, repo.repo, sha),
+      url: (sha: string) => `https://github.com/${repo.owner}/${repo.repo}/commit/${sha}`,
+    }),
+    [repo],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -87,6 +94,7 @@ export function RepoLoader({ repo, onBack }: { repo: RepoRef; onBack: () => void
       title={state.info.fullName}
       subtitle={`Rama ${state.ref}${state.info.description ? ` · ${state.info.description}` : ''}`}
       commits={state.commits}
+      source={source}
       more={state.next ? { onLoad: loadMore, loading: loadingMore, size: PAGE } : undefined}
     />
   );

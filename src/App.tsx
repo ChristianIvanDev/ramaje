@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Explorer } from './components/Explorer';
 import { RepoLoader } from './components/RepoLoader';
 import { toast, Toaster } from './components/Toaster';
-import type { Commit } from './lib/graph';
+import type { DemoCommit } from './lib/demo';
 import { parseRepo, type RepoRef } from './lib/repo';
 
 const EXAMPLES = ['vitejs/vite', 'sveltejs/svelte', 'pmndrs/zustand', 'ChristianIvanDev/franja'];
@@ -20,7 +20,17 @@ export default function App() {
   const [theme, setTheme] = useState(readTheme);
   const [input, setInput] = useState('');
   const [repo, setRepo] = useState<RepoRef | null>(null);
-  const [demo, setDemo] = useState<Commit[] | null>(null);
+  const [demo, setDemo] = useState<DemoCommit[] | null>(null);
+  const demoSource = useMemo(
+    () => ({
+      detail: async (sha: string) => {
+        const c = demo?.find((x) => x.sha === sha);
+        const files = (c?.files ?? []).map((f) => ({ ...f, status: 'modified' as const }));
+        return { files, additions: files.reduce((n, f) => n + f.additions, 0), deletions: files.reduce((n, f) => n + f.deletions, 0), truncated: false };
+      },
+    }),
+    [demo],
+  );
 
   const openDemo = async () => {
     // El generador del ejemplo se carga solo si alguien lo pide.
@@ -77,7 +87,7 @@ export default function App() {
 
       <main>
         {demo ? (
-          <Explorer title="ejemplo/tienda-en-linea" subtitle="Repositorio de ejemplo generado por código" commits={demo} />
+          <Explorer title="ejemplo/tienda-en-linea" subtitle="Repositorio de ejemplo generado por código" commits={demo} source={demoSource} />
         ) : repo ? (
           <RepoLoader repo={repo} onBack={() => setRepo(null)} />
         ) : (
