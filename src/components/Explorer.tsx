@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import type { Commit } from '../lib/graph';
 import { layoutGraph } from '../lib/graph';
 import { CommitPanel, type CommitSource } from './CommitPanel';
+import { FilterBar } from './FilterBar';
 import { GraphView } from './GraphView';
+import { authorsByCount, EMPTY_FILTER, isActive, matchCommits, type Filter } from '../lib/filter';
 
 interface Props {
   title: string;
@@ -20,6 +22,20 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
   const merges = useMemo(() => commits.filter((c) => c.parents.length > 1).length, [commits]);
   const bySha = useMemo(() => new Map(commits.map((c) => [c.sha, c])), [commits]);
   const current = selected ? bySha.get(selected) : undefined;
+  const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
+  const authorList = useMemo(() => authorsByCount(commits), [commits]);
+  const matches = useMemo(() => matchCommits(commits, filter), [commits, filter]);
+  // Lo que no coincide se atenúa en lugar de ocultarse: el grafo sigue siendo correcto.
+  const dimmed = useMemo(() => (isActive(filter) ? new Set(commits.filter((c) => !matches.has(c.sha)).map((c) => c.sha)) : undefined), [commits, matches, filter]);
+
+  const goToMatch = (dir: 1 | -1) => {
+    const rows = layout.rows;
+    const start = selected ? rows.findIndex((r) => r.commit.sha === selected) : -1;
+    for (let k = 1; k <= rows.length; k++) {
+      const i = (start + dir * k + rows.length * 2) % rows.length;
+      if (matches.has(rows[i].commit.sha)) return setSelected(rows[i].commit.sha);
+    }
+  };
 
   return (
     <div className="explorer">
@@ -48,8 +64,9 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
           </button>
         )}
       </header>
+      <FilterBar filter={filter} onChange={setFilter} authors={authorList} matches={matches.size} total={commits.length} onNext={goToMatch} />
       <div className="explorer-body" data-panel={!!current}>
-        <GraphView layout={layout} selected={selected} onSelect={setSelected} />
+        <GraphView layout={layout} selected={selected} onSelect={setSelected} dimmed={dimmed} />
         {current && <CommitPanel commit={current} source={source} known={(s) => bySha.has(s)} onSelect={setSelected} onClose={() => setSelected(null)} />}
       </div>
     </div>
