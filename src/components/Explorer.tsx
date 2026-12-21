@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Commit } from '../lib/graph';
 import { layoutGraph } from '../lib/graph';
 import { CommitPanel, type CommitSource } from './CommitPanel';
+import { Activity } from './Activity';
 import { FilterBar } from './FilterBar';
 import { GraphView } from './GraphView';
 import { authorsByCount, EMPTY_FILTER, isActive, matchCommits, type Filter } from '../lib/filter';
@@ -23,6 +24,7 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
   const bySha = useMemo(() => new Map(commits.map((c) => [c.sha, c])), [commits]);
   const current = selected ? bySha.get(selected) : undefined;
   const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
+  const [tab, setTab] = useState<'historia' | 'actividad'>('historia');
   const authorList = useMemo(() => authorsByCount(commits), [commits]);
   const matches = useMemo(() => matchCommits(commits, filter), [commits, filter]);
   // Lo que no coincide se atenúa en lugar de ocultarse: el grafo sigue siendo correcto.
@@ -58,17 +60,32 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
             <dd className="mono">{authors}</dd>
           </div>
         </dl>
+        <nav className="views" role="tablist" aria-label="Vistas">
+          {(['historia', 'actividad'] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+              {t === 'historia' ? 'Historia' : 'Actividad'}
+            </button>
+          ))}
+        </nav>
         {more && (
           <button className="btn" onClick={more.onLoad} disabled={more.loading}>
             {more.loading ? 'Cargando…' : `Cargar ${more.size} commits más`}
           </button>
         )}
       </header>
+      {tab === 'actividad' ? (
+        <div className="scroll-area">
+          <Activity commits={isActive(filter) ? commits.filter((c) => matches.has(c.sha)) : commits} />
+        </div>
+      ) : (
+        <>
       <FilterBar filter={filter} onChange={setFilter} authors={authorList} matches={matches.size} total={commits.length} onNext={goToMatch} />
       <div className="explorer-body" data-panel={!!current}>
         <GraphView layout={layout} selected={selected} onSelect={setSelected} dimmed={dimmed} />
         {current && <CommitPanel commit={current} source={source} known={(s) => bySha.has(s)} onSelect={setSelected} onClose={() => setSelected(null)} />}
       </div>
+        </>
+      )}
     </div>
   );
 }
