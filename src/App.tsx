@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Explorer } from './components/Explorer';
+import { RateBadge } from './components/RateBadge';
 import { RepoLoader } from './components/RepoLoader';
+import { TokenDialog } from './components/TokenDialog';
 import { toast, Toaster } from './components/Toaster';
 import type { DemoCommit } from './lib/demo';
 import { parseRepo, type RepoRef } from './lib/repo';
@@ -21,6 +23,8 @@ export default function App() {
   const [input, setInput] = useState('');
   const [repo, setRepo] = useState<RepoRef | null>(null);
   const [demo, setDemo] = useState<DemoCommit[] | null>(null);
+  const [tokenOpen, setTokenOpen] = useState(false);
+  const [tokenVersion, setTokenVersion] = useState(0);
   const demoSource = useMemo(
     () => ({
       detail: async (sha: string) => {
@@ -76,6 +80,7 @@ export default function App() {
           <span>Ramaje</span>
         </a>
         <div className="topbar-actions">
+          <RateBadge onClick={() => setTokenOpen(true)} />
           <button className="btn btn-ghost icon-btn" aria-label="Cambiar tema" onClick={toggleTheme}>
             <ThemeIcon />
           </button>
@@ -89,7 +94,7 @@ export default function App() {
         {demo ? (
           <Explorer title="ejemplo/tienda-en-linea" subtitle="Repositorio de ejemplo generado por código" commits={demo} source={demoSource} />
         ) : repo ? (
-          <RepoLoader repo={repo} onBack={() => setRepo(null)} />
+          <RepoLoader repo={repo} onBack={() => setRepo(null)} onToken={() => setTokenOpen(true)} version={tokenVersion} />
         ) : (
         <section className="landing">
           <BranchArt />
@@ -126,6 +131,7 @@ export default function App() {
         </section>
         )}
       </main>
+      <TokenDialog open={tokenOpen} onClose={() => setTokenOpen(false)} onSaved={() => setTokenVersion((v) => v + 1)} />
       <Toaster />
     </div>
   );
@@ -134,10 +140,10 @@ export default function App() {
 function BranchArt() {
   return (
     <svg className="branch-art" width="120" height="64" viewBox="0 0 120 64" aria-hidden>
-      <path d="M6 48 H114" stroke="var(--line-strong)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M6 48 H108" stroke="var(--line-strong)" strokeWidth="3" strokeLinecap="round" />
       <path d="M30 48 C42 48 42 18 56 18 H82 C96 18 96 48 108 48" fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
-      {[6, 30, 108, 114].map((x) => (
-        <circle key={x} cx={x === 114 ? 114 : x} cy="48" r="5" fill="var(--bg)" stroke="var(--ink-2)" strokeWidth="2.5" />
+      {[6, 30, 108].map((x) => (
+        <circle key={x} cx={x} cy="48" r="5" fill="var(--bg)" stroke="var(--ink-2)" strokeWidth="2.5" />
       ))}
       {[56, 82].map((x) => (
         <circle key={x} cx={x} cy="18" r="5" fill="var(--bg)" stroke="var(--accent)" strokeWidth="2.5" />

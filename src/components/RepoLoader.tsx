@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Commit } from '../lib/graph';
-import { ApiError, commitDetail, GitHubClient, type RepoInfo } from '../lib/github';
+import { ApiError, commitDetail, type RepoInfo } from '../lib/github';
+import { getClient } from '../lib/session';
 import { repoSlug, type RepoRef } from '../lib/repo';
 import { Explorer } from './Explorer';
 
@@ -11,16 +12,17 @@ type State =
   | { status: 'error'; error: ApiError }
   | { status: 'ready'; info: RepoInfo; ref: string; commits: Commit[]; next: string | null };
 
-export function RepoLoader({ repo, onBack }: { repo: RepoRef; onBack: () => void }) {
+export function RepoLoader({ repo, onBack, onToken, version }: { repo: RepoRef; onBack: () => void; onToken: () => void; version: number }) {
   const [state, setState] = useState<State>({ status: 'loading', loaded: 0 });
   const [loadingMore, setLoadingMore] = useState(false);
-  const client = useRef(new GitHubClient());
+  // Se vuelve a pedir el cliente al cambiar el token (version), para que lo use.
+  const client = useMemo(() => ({ current: getClient() }), [version]);
   const source = useMemo(
     () => ({
       detail: (sha: string) => commitDetail(client.current, repo.owner, repo.repo, sha),
       url: (sha: string) => `https://github.com/${repo.owner}/${repo.repo}/commit/${sha}`,
     }),
-    [repo],
+    [repo, client],
   );
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function RepoLoader({ repo, onBack }: { repo: RepoRef; onBack: () => void
     return () => {
       alive = false;
     };
-  }, [repo]);
+  }, [repo, client]);
 
   const loadMore = async () => {
     if (state.status !== 'ready' || !state.next) return;
@@ -82,9 +84,16 @@ export function RepoLoader({ repo, onBack }: { repo: RepoRef; onBack: () => void
             {new Date(error.resetAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}.
           </p>
         )}
-        <button className="btn" onClick={onBack}>
-          Probar con otro repositorio
-        </button>
+        <div className="btn-row">
+          {(error.kind === 'rate-limit' || error.kind === 'not-found' || error.kind === 'unauthorized') && (
+            <button className="btn btn-primary" onClick={onToken}>
+              Usar un token de GitHub
+            </button>
+          )}
+          <button className="btn" onClick={onBack}>
+            Probar con otro repositorio
+          </button>
+        </div>
       </div>
     );
   }

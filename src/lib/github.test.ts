@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MemoryCache } from './cache';
 import { ApiError, GitHubClient, mapCommit, mapDetail, nextLink } from './github';
 
 const apiCommit = (sha: string, parents: string[] = [], login?: string) => ({
@@ -110,5 +111,40 @@ describe('mapDetail', () => {
     expect(d.files.map((f) => `${f.status} ${f.name}`)).toEqual(['modified src/a.ts', 'renamed src/nuevo.ts', 'other x.bin']);
     expect(d.files[1].previous).toBe('src/viejo.ts');
     expect(d.truncated).toBe(false);
+  });
+});
+
+describe('caché con ETag', () => {
+  it('reutiliza la respuesta guardada cuando GitHub contesta 304', async () => {
+    const cache = new MemoryCache();
+    let call = 0;
+    const seen: (string | null)[] = [];
+    const f = (async (_url: string, init?: RequestInit) => {
+      call++;
+      seen.push(new Headers(init?.headers).get('if-none-match'));
+      if (call === 1) return new Response(JSON.stringify([apiCommit('a')]), { headers: { etag: '"v1"' } });
+      return new Response(null, { status: 304, headers: { etag: '"v1"' } });
+    }) as unknown as typeof fetch;
+    const gh = new GitHubClient(undefined, f, cache);
+    const first = await gh.commits('o', 'r', 'main');
+    const second = await gh.commits('o', 'r', 'main');
+    expect(seen).toEqual([null, '"v1"']); // la segunda vez pregunta «¿cambió algo?»
+    expect(second.commits).toEqual(first.commits);
+    expect(gh.savedRequests).toBe(1);
+  });
+});
+
+describe('peticiones en curso', () => {
+  it('comparte una petición idéntica en lugar de repetirla', async () => {
+    let calls = 0;
+    const f = (async () => {
+      calls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return new Response(JSON.stringify([apiCommit('a')]));
+    }) as unknown as typeof fetch;
+    const gh = new GitHubClient(undefined, f);
+    const [a, b] = await Promise.all([gh.commits('o', 'r', 'main'), gh.commits('o', 'r', 'main')]);
+    expect(calls).toBe(1);
+    expect(a.commits).toEqual(b.commits);
   });
 });

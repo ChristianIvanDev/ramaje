@@ -1,3 +1,4 @@
+import type { ResponseCache } from './cache';
 import type { Commit } from './graph';
 
 const API = 'https://api.github.com';
@@ -65,19 +66,37 @@ export class GitHubClient {
   rate: RateLimit | null = null;
   onRate?: (r: RateLimit) => void;
 
+  /** Consultas que respondió la caché (304). */
+  savedRequests = 0;
+  private inflight = new Map<string, Promise<Response>>();
+
   constructor(
     private token?: string,
     private fetcher: typeof fetch = (...args) => fetch(...args),
+    private cache?: ResponseCache,
   ) {}
 
-  async request(url: string): Promise<Response> {
+  /** Si ya hay una petición idéntica en curso, se comparte en lugar de repetirla. */
+  async request(path: string): Promise<Response> {
+    const url = path.startsWith('http') ? path : API + path;
+    let p = this.inflight.get(url);
+    if (!p) {
+      p = this.send(url).finally(() => this.inflight.delete(url));
+      this.inflight.set(url, p);
+    }
+    return (await p).clone();
+  }
+
+  private async send(url: string): Promise<Response> {
+    const cached = await this.cache?.get(url);
     let res: Response;
     try {
-      res = await this.fetcher(url.startsWith('http') ? url : API + url, {
+      res = await this.fetcher(url, {
         headers: {
           Accept: 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
           ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...(cached ? { 'If-None-Match': cached.etag } : {}),
         },
       });
     } catch {
@@ -88,7 +107,19 @@ export class GitHubClient {
       this.rate = rate;
       this.onRate?.(rate);
     }
-    if (res.ok) return res;
+    // 304: no cambió nada desde la última vez. Con token, GitHub no lo descuenta del cupo.
+    if (res.status === 304 && cached) {
+      this.savedRequests++;
+      return new Response(cached.body, { status: 200, headers: cached.link ? { link: cached.link } : {} });
+    }
+    if (res.ok) {
+      const etag = res.headers.get('etag');
+      if (etag && this.cache) {
+        const body = await res.clone().text();
+        await this.cache.set(url, { etag, body, link: res.headers.get('link'), savedAt: Date.now() });
+      }
+      return res;
+    }
     if (res.status === 404) throw new ApiError('not-found', 'No encontramos ese repositorio. Revisa el nombre o, si es privado, usa un token.');
     if (res.status === 401) throw new ApiError('unauthorized', 'El token no es válido o caducó.');
     if (res.status === 409) throw new ApiError('empty', 'El repositorio está vacío: todavía no tiene commits.');
