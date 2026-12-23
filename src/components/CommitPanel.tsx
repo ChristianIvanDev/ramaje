@@ -7,6 +7,8 @@ import { toast } from './Toaster';
 export interface CommitSource {
   detail: (sha: string) => Promise<CommitDetail>;
   url?: (sha: string) => string;
+  /** Los detalles ya están en memoria (ejemplo): se pueden analizar todos al instante. */
+  local?: boolean;
 }
 
 interface Props {

@@ -27,6 +27,7 @@ export default function App() {
   const [tokenVersion, setTokenVersion] = useState(0);
   const demoSource = useMemo(
     () => ({
+      local: true,
       detail: async (sha: string) => {
         const c = demo?.find((x) => x.sha === sha);
         const files = (c?.files ?? []).map((f) => ({ ...f, status: 'modified' as const }));

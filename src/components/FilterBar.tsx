@@ -8,9 +8,11 @@ interface Props {
   matches: number;
   total: number;
   onNext: (dir: 1 | -1) => void;
+  file?: string;
+  onClearFile?: () => void;
 }
 
-export function FilterBar({ filter, onChange, authors, matches, total, onNext }: Props) {
+export function FilterBar({ filter, onChange, authors, matches, total, onNext, file, onClearFile }: Props) {
   const ref = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<Filter>) => onChange({ ...filter, ...patch });
 
@@ -59,7 +61,15 @@ export function FilterBar({ filter, onChange, authors, matches, total, onNext }:
         <input type="checkbox" checked={filter.hideMerges} onChange={(e) => set({ hideMerges: e.target.checked })} />
         Sin merges
       </label>
-      {isActive(filter) && (
+      {file && (
+        <span className="file-chip">
+          <span className="muted">Archivo</span> <span className="mono">{file}</span>
+          <button className="btn btn-ghost btn-sm" onClick={onClearFile} aria-label="Quitar el filtro de archivo">
+            ×
+          </button>
+        </span>
+      )}
+      {(isActive(filter) || file) && (
         <span className="filter-result">
           <span className="mono">
             {matches.toLocaleString('en-US')} de {total.toLocaleString('en-US')}
@@ -70,7 +80,13 @@ export function FilterBar({ filter, onChange, authors, matches, total, onNext }:
           <button className="btn btn-ghost btn-sm" onClick={() => onNext(1)} disabled={!matches} aria-label="Coincidencia siguiente">
             ↓
           </button>
-          <button className="btn btn-ghost btn-sm" onClick={() => onChange(EMPTY_FILTER)}>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              onChange(EMPTY_FILTER);
+              onClearFile?.();
+            }}
+          >
             Limpiar
           </button>
         </span>

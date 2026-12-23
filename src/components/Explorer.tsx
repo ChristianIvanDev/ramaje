@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import { authorsByCount, EMPTY_FILTER, isActive, matchCommits, type Filter } from '../lib/filter';
 import type { Commit } from '../lib/graph';
 import { layoutGraph } from '../lib/graph';
-import { CommitPanel, type CommitSource } from './CommitPanel';
 import { Activity } from './Activity';
+import { CommitPanel, type CommitSource } from './CommitPanel';
 import { FilterBar } from './FilterBar';
 import { GraphView } from './GraphView';
-import { authorsByCount, EMPTY_FILTER, isActive, matchCommits, type Filter } from '../lib/filter';
+import { Hotspots } from './Hotspots';
 
 interface Props {
   title: string;
@@ -16,19 +17,36 @@ interface Props {
   more?: { onLoad: () => void; loading: boolean; size: number };
 }
 
+type View = 'historia' | 'actividad' | 'archivos';
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'historia', label: 'Historia' },
+  { id: 'actividad', label: 'Actividad' },
+  { id: 'archivos', label: 'Archivos' },
+];
+
 export function Explorer({ title, subtitle, commits, source, more }: Props) {
   const layout = useMemo(() => layoutGraph(commits), [commits]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<View>('historia');
+  const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
+  /** Al tocar un archivo en «Archivos», la historia resalta solo los commits que lo cambiaron. */
+  const [fileFilter, setFileFilter] = useState<{ name: string; shas: Set<string> } | null>(null);
+
   const authors = useMemo(() => new Set(commits.map((c) => c.author)).size, [commits]);
   const merges = useMemo(() => commits.filter((c) => c.parents.length > 1).length, [commits]);
   const bySha = useMemo(() => new Map(commits.map((c) => [c.sha, c])), [commits]);
   const current = selected ? bySha.get(selected) : undefined;
-  const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
-  const [tab, setTab] = useState<'historia' | 'actividad'>('historia');
   const authorList = useMemo(() => authorsByCount(commits), [commits]);
-  const matches = useMemo(() => matchCommits(commits, filter), [commits, filter]);
+
+  const matches = useMemo(() => {
+    const m = matchCommits(commits, filter);
+    if (fileFilter) for (const sha of m) if (!fileFilter.shas.has(sha)) m.delete(sha);
+    return m;
+  }, [commits, filter, fileFilter]);
+  const filtering = isActive(filter) || !!fileFilter;
   // Lo que no coincide se atenúa en lugar de ocultarse: el grafo sigue siendo correcto.
-  const dimmed = useMemo(() => (isActive(filter) ? new Set(commits.filter((c) => !matches.has(c.sha)).map((c) => c.sha)) : undefined), [commits, matches, filter]);
+  const dimmed = useMemo(() => (filtering ? new Set(commits.filter((c) => !matches.has(c.sha)).map((c) => c.sha)) : undefined), [commits, matches, filtering]);
+  const visible = useMemo(() => (filtering ? commits.filter((c) => matches.has(c.sha)) : commits), [commits, matches, filtering]);
 
   const goToMatch = (dir: 1 | -1) => {
     const rows = layout.rows;
@@ -61,9 +79,9 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
           </div>
         </dl>
         <nav className="views" role="tablist" aria-label="Vistas">
-          {(['historia', 'actividad'] as const).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-              {t === 'historia' ? 'Historia' : 'Actividad'}
+          {VIEWS.map((v) => (
+            <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)}>
+              {v.label}
             </button>
           ))}
         </nav>
@@ -73,19 +91,40 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
           </button>
         )}
       </header>
-      {tab === 'actividad' ? (
-        <div className="scroll-area">
-          <Activity commits={isActive(filter) ? commits.filter((c) => matches.has(c.sha)) : commits} />
+
+      {/* Las vistas se quedan montadas: cambiar de pestaña no pierde el análisis de archivos. */}
+      <div className="view" hidden={view !== 'historia'}>
+        <FilterBar
+          filter={filter}
+          onChange={setFilter}
+          authors={authorList}
+          matches={matches.size}
+          total={commits.length}
+          onNext={goToMatch}
+          file={fileFilter?.name}
+          onClearFile={() => setFileFilter(null)}
+        />
+        <div className="explorer-body" data-panel={!!current}>
+          <GraphView layout={layout} selected={selected} onSelect={setSelected} dimmed={dimmed} />
+          {current && <CommitPanel commit={current} source={source} known={(s) => bySha.has(s)} onSelect={setSelected} onClose={() => setSelected(null)} />}
         </div>
-      ) : (
-        <>
-      <FilterBar filter={filter} onChange={setFilter} authors={authorList} matches={matches.size} total={commits.length} onNext={goToMatch} />
-      <div className="explorer-body" data-panel={!!current}>
-        <GraphView layout={layout} selected={selected} onSelect={setSelected} dimmed={dimmed} />
-        {current && <CommitPanel commit={current} source={source} known={(s) => bySha.has(s)} onSelect={setSelected} onClose={() => setSelected(null)} />}
       </div>
-        </>
-      )}
+
+      <div className="view scroll-area" hidden={view !== 'actividad'}>
+        {view === 'actividad' && <Activity commits={visible} />}
+      </div>
+
+      <div className="view scroll-area" hidden={view !== 'archivos'}>
+        <Hotspots
+          commits={commits}
+          source={source}
+          onShowFile={(name, shas) => {
+            setFileFilter({ name, shas: new Set(shas) });
+            setSelected(shas[0] ?? null);
+            setView('historia');
+          }}
+        />
+      </div>
     </div>
   );
 }
