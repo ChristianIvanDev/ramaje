@@ -7,6 +7,7 @@ import { CommitPanel, type CommitSource } from './CommitPanel';
 import { FilterBar } from './FilterBar';
 import { GraphView } from './GraphView';
 import { Hotspots } from './Hotspots';
+import { ReplayView } from './ReplayView';
 
 interface Props {
   title: string;
@@ -17,11 +18,12 @@ interface Props {
   more?: { onLoad: () => void; loading: boolean; size: number };
 }
 
-type View = 'historia' | 'actividad' | 'archivos';
+type View = 'historia' | 'actividad' | 'archivos' | 'repeticion';
 const VIEWS: { id: View; label: string }[] = [
   { id: 'historia', label: 'Historia' },
   { id: 'actividad', label: 'Actividad' },
   { id: 'archivos', label: 'Archivos' },
+  { id: 'repeticion', label: 'Repetición' },
 ];
 
 export function Explorer({ title, subtitle, commits, source, more }: Props) {
@@ -112,6 +114,10 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
 
       <div className="view scroll-area" hidden={view !== 'actividad'}>
         {view === 'actividad' && <Activity commits={visible} />}
+      </div>
+
+      <div className="view scroll-area" hidden={view !== 'repeticion'}>
+        {view === 'repeticion' && <ReplayView commits={visible} active={view === 'repeticion'} />}
       </div>
 
       <div className="view scroll-area" hidden={view !== 'archivos'}>
