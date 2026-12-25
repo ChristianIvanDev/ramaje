@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Commit } from '../lib/graph';
-import { ApiError, commitDetail, type RepoInfo } from '../lib/github';
+import { ApiError, commitDetail, listBranches, type RepoInfo } from '../lib/github';
+import type { ViewId } from '../lib/url';
 import { getClient } from '../lib/session';
 import { repoSlug, type RepoRef } from '../lib/repo';
 import { Explorer } from './Explorer';
@@ -12,7 +13,19 @@ type State =
   | { status: 'error'; error: ApiError }
   | { status: 'ready'; info: RepoInfo; ref: string; commits: Commit[]; next: string | null };
 
-export function RepoLoader({ repo, onBack, onToken, version }: { repo: RepoRef; onBack: () => void; onToken: () => void; version: number }) {
+interface Props {
+  repo: RepoRef;
+  onBack: () => void;
+  onToken: () => void;
+  version: number;
+  onRef: (ref: string) => void;
+  initialView?: ViewId;
+  initialCommit?: string;
+  onNavigate: (view: ViewId, commit: string | null) => void;
+}
+
+export function RepoLoader({ repo, onBack, onToken, version, onRef, initialView, initialCommit, onNavigate }: Props) {
+  const [branches, setBranches] = useState<string[]>([]);
   const [state, setState] = useState<State>({ status: 'loading', loaded: 0 });
   const [loadingMore, setLoadingMore] = useState(false);
   // Se vuelve a pedir el cliente al cambiar el token (version), para que lo use.
@@ -37,6 +50,10 @@ export function RepoLoader({ repo, onBack, onToken, version }: { repo: RepoRef; 
           onProgress: (loaded) => alive && setState({ status: 'loading', loaded }),
         });
         if (alive) setState({ status: 'ready', info, ref, commits, next });
+        // Las ramas son una consulta más: un fallo aquí no impide ver la historia.
+        listBranches(client.current, repo.owner, repo.repo, info.defaultBranch)
+          .then((b) => alive && setBranches(b))
+          .catch(() => {});
       } catch (err) {
         if (alive) setState({ status: 'error', error: err instanceof ApiError ? err : new ApiError('other', String(err)) });
       }
@@ -100,11 +117,16 @@ export function RepoLoader({ repo, onBack, onToken, version }: { repo: RepoRef; 
 
   return (
     <Explorer
+      key={`${state.info.fullName}@${state.ref}`}
       title={state.info.fullName}
       subtitle={`Rama ${state.ref}${state.info.description ? ` · ${state.info.description}` : ''}`}
       commits={state.commits}
       source={source}
       more={state.next ? { onLoad: loadMore, loading: loadingMore, size: PAGE } : undefined}
+      initialView={initialView}
+      initialCommit={initialCommit}
+      onNavigate={onNavigate}
+      branches={{ list: branches, current: state.ref, onChange: onRef }}
     />
   );
 }

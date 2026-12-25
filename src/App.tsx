@@ -6,6 +6,7 @@ import { TokenDialog } from './components/TokenDialog';
 import { toast, Toaster } from './components/Toaster';
 import type { DemoCommit } from './lib/demo';
 import { parseRepo, type RepoRef } from './lib/repo';
+import { readUrl, writeUrl, type UrlState, type ViewId } from './lib/url';
 
 const EXAMPLES = ['vitejs/vite', 'sveltejs/svelte', 'pmndrs/zustand', 'ChristianIvanDev/franja'];
 
@@ -21,8 +22,36 @@ function readTheme(): 'light' | 'dark' | null {
 export default function App() {
   const [theme, setTheme] = useState(readTheme);
   const [input, setInput] = useState('');
-  const [repo, setRepo] = useState<RepoRef | null>(null);
+  // Lo que pide la dirección al abrir la página (un enlace compartido, por ejemplo).
+  const [initial, setInitial] = useState<UrlState>(() => readUrl(location.search));
+  const [repo, setRepoState] = useState<RepoRef | null>(initial.repo ?? null);
   const [demo, setDemo] = useState<DemoCommit[] | null>(null);
+
+  /** Cambia de repo y deja una entrada en el historial, para que «Atrás» funcione. */
+  const setRepo = (r: RepoRef | null) => {
+    setInitial({});
+    setRepoState(r);
+    setDemo(null);
+    history.pushState(null, '', writeUrl({ repo: r ?? undefined }) || location.pathname);
+  };
+
+  const onNavigate = (view: ViewId, commit: string | null) => {
+    history.replaceState(null, '', writeUrl({ repo: repo ?? undefined, demo: !!demo, view, commit: commit?.slice(0, 12) }) || location.pathname);
+  };
+
+  useEffect(() => {
+    if (initial.demo) void openDemo(false);
+    const onPop = () => {
+      const s = readUrl(location.search);
+      setInitial(s);
+      setRepoState(s.repo ?? null);
+      if (s.demo) void openDemo(false);
+      else setDemo(null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // Solo al montar.
+  }, []);
   const [tokenOpen, setTokenOpen] = useState(false);
   const [tokenVersion, setTokenVersion] = useState(0);
   const demoSource = useMemo(
@@ -37,9 +66,14 @@ export default function App() {
     [demo],
   );
 
-  const openDemo = async () => {
+  const openDemo = async (push = true) => {
     // El generador del ejemplo se carga solo si alguien lo pide.
     const { generateDemo } = await import('./lib/demo');
+    if (push) {
+      setInitial({});
+      setRepoState(null);
+      history.pushState(null, '', writeUrl({ demo: true }));
+    }
     setDemo(generateDemo());
   };
 
@@ -93,9 +127,26 @@ export default function App() {
 
       <main>
         {demo ? (
-          <Explorer title="ejemplo/tienda-en-linea" subtitle="Repositorio de ejemplo generado por código" commits={demo} source={demoSource} />
+          <Explorer
+            title="ejemplo/tienda-en-linea"
+            subtitle="Repositorio de ejemplo generado por código"
+            commits={demo}
+            source={demoSource}
+            initialView={initial.view}
+            initialCommit={initial.commit}
+            onNavigate={onNavigate}
+          />
         ) : repo ? (
-          <RepoLoader repo={repo} onBack={() => setRepo(null)} onToken={() => setTokenOpen(true)} version={tokenVersion} />
+          <RepoLoader
+            repo={repo}
+            onBack={() => setRepo(null)}
+            onToken={() => setTokenOpen(true)}
+            version={tokenVersion}
+            onRef={(ref) => setRepo({ ...repo, ref })}
+            initialView={initial.view}
+            initialCommit={initial.commit}
+            onNavigate={onNavigate}
+          />
         ) : (
         <section className="landing">
           <BranchArt />
@@ -126,7 +177,7 @@ export default function App() {
               </button>
             ))}
           </div>
-          <button className="btn btn-ghost demo-link" onClick={openDemo}>
+          <button className="btn btn-ghost demo-link" onClick={() => void openDemo()}>
             O mira un repositorio de ejemplo
           </button>
         </section>

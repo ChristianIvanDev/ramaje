@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { ViewId } from '../lib/url';
+import { toast } from './Toaster';
 import { authorsByCount, EMPTY_FILTER, isActive, matchCommits, type Filter } from '../lib/filter';
 import type { Commit } from '../lib/graph';
 import { layoutGraph } from '../lib/graph';
@@ -16,9 +18,14 @@ interface Props {
   source: CommitSource;
   /** Si hay más historia por cargar. */
   more?: { onLoad: () => void; loading: boolean; size: number };
+  initialView?: ViewId;
+  initialCommit?: string;
+  /** Avisa de la vista y el commit elegidos, para guardarlos en la dirección. */
+  onNavigate?: (view: ViewId, commit: string | null) => void;
+  branches?: { list: string[]; current: string; onChange: (name: string) => void };
 }
 
-type View = 'historia' | 'actividad' | 'archivos' | 'repeticion';
+type View = ViewId;
 const VIEWS: { id: View; label: string }[] = [
   { id: 'historia', label: 'Historia' },
   { id: 'actividad', label: 'Actividad' },
@@ -26,10 +33,12 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'repeticion', label: 'Repetición' },
 ];
 
-export function Explorer({ title, subtitle, commits, source, more }: Props) {
+export function Explorer({ title, subtitle, commits, source, more, initialView, initialCommit, onNavigate, branches }: Props) {
   const layout = useMemo(() => layoutGraph(commits), [commits]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<View>('historia');
+  // Un SHA corto de la dirección se resuelve al commit completo.
+  const [selected, setSelected] = useState<string | null>(() => (initialCommit ? (commits.find((c) => c.sha.startsWith(initialCommit))?.sha ?? null) : null));
+  const [view, setView] = useState<View>(initialView ?? 'historia');
+  useEffect(() => onNavigate?.(view, selected), [view, selected]);
   const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
   /** Al tocar un archivo en «Archivos», la historia resalta solo los commits que lo cambiaron. */
   const [fileFilter, setFileFilter] = useState<{ name: string; shas: Set<string> } | null>(null);
@@ -87,6 +96,21 @@ export function Explorer({ title, subtitle, commits, source, more }: Props) {
             </button>
           ))}
         </nav>
+        {branches && branches.list.length > 1 && (
+          <select className="branch-select mono" value={branches.current} onChange={(ev) => branches.onChange(ev.target.value)} aria-label="Rama">
+            {branches.list.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          className="btn btn-ghost"
+          onClick={() => void navigator.clipboard?.writeText(location.href).then(() => toast('Enlace copiado: abre exactamente esta vista'))}
+        >
+          Copiar enlace
+        </button>
         {more && (
           <button className="btn" onClick={more.onLoad} disabled={more.loading}>
             {more.loading ? 'Cargando…' : `Cargar ${more.size} commits más`}

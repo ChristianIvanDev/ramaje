@@ -199,3 +199,9 @@ export function commitDetail(client: GitHubClient, owner: string, repo: string, 
   }
   return p;
 }
+
+/** Ramas del repositorio (hasta 100), con la rama por defecto primero. */
+export async function listBranches(client: GitHubClient, owner: string, repo: string, defaultBranch: string): Promise<string[]> {
+  const names = ((await (await client.request(`/repos/${owner}/${repo}/branches?per_page=100`)).json()) as { name: string }[]).map((b) => b.name);
+  return [defaultBranch, ...names.filter((n) => n !== defaultBranch).sort((a, b) => a.localeCompare(b))];
+}

@@ -1398,3 +1398,13 @@ main {
   margin-top: 10px;
   accent-color: var(--accent);
 }
+
+.branch-select {
+  height: 34px;
+  max-width: 200px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 12px;
+}
