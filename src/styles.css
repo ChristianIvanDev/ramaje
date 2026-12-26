@@ -1408,3 +1408,54 @@ main {
   background: var(--surface);
   font-size: 12px;
 }
+
+/* ---------- Ajustes para pantallas pequeñas ---------- */
+
+.commit-date {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .commit-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .commit-date {
+    font-size: 11px;
+  }
+
+  .explorer-stats {
+    display: none;
+  }
+
+  .explorer-head {
+    gap: 8px;
+  }
+
+  .explorer-head > .btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .views {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .views button {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  /* Las fechas se quedan para pantallas grandes: en el móvil, la búsqueda y la persona bastan. */
+  .date-field {
+    display: none;
+  }
+
+  .filter-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
