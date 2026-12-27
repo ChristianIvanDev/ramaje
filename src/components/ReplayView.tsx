@@ -82,7 +82,7 @@ export function ReplayView({ commits, active }: { commits: Commit[]; active: boo
     const plot = width - LABEL - 16;
     const x = (d: number) => LABEL + ((d - replay.start) / span) * plot;
 
-    g.font = '500 12px Geist, system-ui, sans-serif';
+    g.font = '500 12px "Geist Variable", system-ui, sans-serif';
     g.textBaseline = 'middle';
     replay.rows.forEach((r, i) => {
       const y = 20 + i * ROW + ROW / 2;

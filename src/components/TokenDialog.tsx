@@ -65,7 +65,7 @@ export function TokenDialog({ open, onClose, onSaved }: Props) {
         />
         <label className="check">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          Recordar en este navegador (si no, se olvida al cerrar la pestaña)
+          Recordar en este navegador hasta que lo quites (márcalo solo en tu propia computadora; si no, se olvida al cerrar la pestaña)
         </label>
         <div className="dialog-actions">
           {hasToken() && (
